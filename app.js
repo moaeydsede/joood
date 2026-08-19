@@ -16,7 +16,7 @@ const ADMIN_EMAILS = ['admin@sestem.local', 'admin@system.local'];
 const CLOUDINARY_CLOUD_NAME = 'dthtzvypx';
 const CART_STORAGE_KEY = 'joodkids_cart_wholesale_piece_v3_fast';
 const PRODUCT_PAGE_SIZE = 24;
-const APP_SW_VERSION = 'joodkids-premium-v30';
+const APP_SW_VERSION = 'joodkids-premium-v31';
 const APP_ROOT_URL = new URL('./', window.location.href);
 const SITE_URL = APP_ROOT_URL.href;
 const OPEN_CART_FLAG_KEY = 'joodkids_open_cart_after_nav';
@@ -133,6 +133,15 @@ const el = {
   cartDrawer: id('cartDrawer'),
   adminDrawer: id('adminDrawer'),
   brandTrigger: id('brandTrigger'),
+  navHomeBtn: id('navHomeBtn'),
+  navCatalogBtn: id('navCatalogBtn'),
+  navOffersBtn: id('navOffersBtn'),
+  navContactBtn: id('navContactBtn'),
+  adminHeaderBtn: id('adminHeaderBtn'),
+  menuAdminBtn: id('menuAdminBtn'),
+  heroShopBtn: id('heroShopBtn'),
+  heroWhatsappBtn: id('heroWhatsappBtn'),
+  heroShowcase: id('heroShowcase'),
   brandName: id('brandName'),
   brandTagline: id('brandTagline'),
   footerBrandName: id('footerBrandName'),
@@ -339,7 +348,18 @@ function bindUI() {
   const debouncedSearch = debounce(() => { state.filter.search = el.searchInput.value.trim().toLowerCase(); resetRenderedProducts(); applyFilters(); }, 120);
   el.menuToggle.addEventListener('click', () => openDrawer('menu'));
   el.closeMenu.addEventListener('click', closeDrawers);
-  el.brandTrigger.addEventListener('click', () => openDrawer('admin'));
+  el.brandTrigger.addEventListener('click', () => {
+    closeDrawers();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  el.adminHeaderBtn?.addEventListener('click', () => openDrawer('admin'));
+  el.menuAdminBtn?.addEventListener('click', () => openDrawer('admin'));
+  el.navHomeBtn?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  el.navCatalogBtn?.addEventListener('click', () => el.catalogFlowStage?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  el.navOffersBtn?.addEventListener('click', () => activateOffersView());
+  el.navContactBtn?.addEventListener('click', () => openModal('contactModal'));
+  el.heroShopBtn?.addEventListener('click', () => el.catalogFlowStage?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  el.heroWhatsappBtn?.addEventListener('click', openWhatsAppDirect);
   el.cartToggle.addEventListener('click', () => openDrawer('cart'));
   el.closeCart.addEventListener('click', closeDrawers);
   el.closeAdmin.addEventListener('click', closeDrawers);
@@ -359,18 +379,7 @@ function bindUI() {
   el.menuPaymentBtn.addEventListener('click', () => openPolicy('سياسة الدفع', state.payments.policyText || DEFAULT_PAYMENT_POLICY));
   el.menuReturnBtn.addEventListener('click', () => openPolicy('سياسة الاستبدال والاسترجاع', state.storeSettings.returnPolicy || DEFAULT_RETURN_POLICY));
   el.menuTermsBtn.addEventListener('click', () => openPolicy('الشروط', state.storeSettings.termsPolicy || DEFAULT_TERMS_POLICY));
-  el.menuOffersBtn.addEventListener('click', () => {
-    if (state.catalog.step !== 'products') {
-      state.catalog.step = 'products';
-      state.filter.season = state.catalog.selectedSeason || 'all';
-      state.filter.category = state.catalog.selectedCategory || 'all';
-    }
-    state.filter.offersOnly = !state.filter.offersOnly;
-    resetRenderedProducts();
-    applyFilters();
-    closeDrawers();
-    scrollProductsTop();
-  });
+  el.menuOffersBtn.addEventListener('click', () => activateOffersView({ toggle: true, closeAfter: true }));
   el.installBtn.addEventListener('click', installPwa);
   el.menuInstallBtn.addEventListener('click', installPwa);
   el.searchInput.addEventListener('input', debouncedSearch);
@@ -426,8 +435,8 @@ function bindUI() {
   el.exportProductsBtn.addEventListener('click', exportProductsExcel);
   el.exportOrdersBtn.addEventListener('click', exportOrdersExcel);
   el.excelImportInput.addEventListener('change', importProductsExcel);
-  el.deleteProductsBtn.addEventListener('click', () => deleteCollectionDocs('products', 'اكتب حذف المنتجات'));
-  el.deleteOrdersBtn.addEventListener('click', () => deleteCollectionDocs('orders', 'اكتب حذف الطلبات'));
+  el.deleteProductsBtn.addEventListener('click', () => deleteCollectionDocs('products', 'حذف المنتجات'));
+  el.deleteOrdersBtn.addEventListener('click', () => deleteCollectionDocs('orders', 'حذف الطلبات'));
   el.deleteAllDataBtn.addEventListener('click', deleteAllData);
   el.togglePinnedFilterBtn.addEventListener('click', togglePinnedAdminFilter);
   el.galleryPrev.addEventListener('click', () => changeGallery(-1));
@@ -617,8 +626,32 @@ function renderStorefront() {
   el.installBtn.classList.toggle('hidden', !showInstall);
   el.menuInstallBtn.classList.toggle('hidden', !showInstall);
   renderPaymentIcons();
+  renderHeroShowcase(visibleProducts);
   syncSiteMeta();
   syncDynamicStructuredData();
+}
+
+function renderHeroShowcase(products = []) {
+  if (!el.heroShowcase) return;
+  const candidates = [...products]
+    .filter((product) => normalizeImageUrls(product.imageUrls).length)
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+    .slice(0, 3);
+  if (!candidates.length) {
+    el.heroShowcase.innerHTML = `<div class="hero-showcase-main hero-showcase-placeholder"><i class="fa-solid fa-shirt"></i></div><div class="hero-showcase-side"><div class="hero-showcase-small hero-showcase-placeholder"><i class="fa-solid fa-shirt"></i></div><div class="hero-showcase-small hero-showcase-placeholder"><i class="fa-solid fa-shirt"></i></div></div>`;
+    return;
+  }
+  const buildTile = (product, className) => {
+    const image = getProductThumbUrl(normalizeImageUrls(product.imageUrls)[0]);
+    const badge = product.model ? `<span class="hero-product-model">Model ${escapeHTML(product.model)}</span>` : '';
+    return `<button type="button" class="${className} hero-product-tile" data-hero-product="${escapeAttr(product.id)}"><img src="${escapeAttr(image)}" alt="${escapeAttr(buildProductAlt(product))}" loading="eager" decoding="async" />${badge}</button>`;
+  };
+  const main = candidates[0], second = candidates[1] || main, third = candidates[2] || main;
+  el.heroShowcase.innerHTML = `${buildTile(main,'hero-showcase-main')}<div class="hero-showcase-side">${buildTile(second,'hero-showcase-small')}${buildTile(third,'hero-showcase-small')}</div>`;
+  el.heroShowcase.querySelectorAll('[data-hero-product]').forEach((button) => button.addEventListener('click', () => {
+    const product = state.products.find((item) => String(item.id) === String(button.dataset.heroProduct));
+    if (product) openQuickProduct(product);
+  }));
 }
 
 function renderPaymentIcons() {
@@ -662,6 +695,20 @@ function makeFilterChip(label, active, onClick) {
   btn.textContent = label;
   btn.addEventListener('click', onClick);
   return btn;
+}
+
+function activateOffersView(options = {}) {
+  const { toggle = false, closeAfter = false } = options;
+  if (state.catalog.step !== 'products') {
+    state.catalog.step = 'products';
+    state.filter.season = state.catalog.selectedSeason || 'all';
+    state.filter.category = state.catalog.selectedCategory || 'all';
+  }
+  state.filter.offersOnly = toggle ? !state.filter.offersOnly : true;
+  resetRenderedProducts();
+  applyFilters();
+  if (closeAfter) closeDrawers();
+  scrollProductsTop();
 }
 
 function hydrateCatalogFromUrl() {
@@ -1091,9 +1138,13 @@ function renderProducts() {
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
     card.setAttribute('aria-label', `فتح تفاصيل ${productLabel}`);
+    const cardBadge = hasDiscount(product)
+      ? `<span class="store-product-badge discount">خصم ${Math.round(toNumber(product.discountPercent))}%</span>`
+      : (product.badgeText ? `<span class="store-product-badge">${escapeHTML(product.badgeText)}</span>` : '');
     card.innerHTML = `
       <div class="product-media">
         <img src="${escapeAttr(thumbUrl)}" alt="${escapeAttr(productAlt)}" title="${escapeAttr(productAlt)}" loading="lazy" decoding="async" fetchpriority="${index < 4 ? 'high' : 'low'}" />
+        ${cardBadge}
       </div>
       <div class="product-body">
         <div class="product-heading">
@@ -1432,7 +1483,7 @@ function renderAdminProducts() {
       <div class="admin-actions"><button class="ghost-btn" data-edit>تعديل</button><button class="ghost-btn" data-pin>${product.pinned ? 'إلغاء التثبيت' : 'تثبيت'}</button><button class="danger-btn" data-del>حذف</button></div>`;
     item.querySelector('[data-edit]').addEventListener('click', () => populateProductForm(product));
     item.querySelector('[data-pin]').addEventListener('click', () => togglePinned(product));
-    item.querySelector('[data-del]').addEventListener('click', () => deleteProduct(product.id));
+    item.querySelector('[data-del]').addEventListener('click', (event) => deleteProduct(product.id, event.currentTarget));
     el.adminProductsList.appendChild(item);
   });
 }
@@ -1512,7 +1563,7 @@ function renderAdminOrders() {
     card.querySelector('[data-preview]').addEventListener('click', () => previewOrderInvoice(order));
     card.querySelector('[data-download]').addEventListener('click', () => downloadInvoiceForOrder(order));
     card.querySelector('[data-copy]').addEventListener('click', () => copyText(buildWhatsAppOrderMessage(order)));
-    card.querySelector('[data-del]').addEventListener('click', () => deleteOrder(order.id));
+    card.querySelector('[data-del]').addEventListener('click', (event) => deleteOrder(order.id, event.currentTarget));
     el.adminOrdersList.appendChild(card);
   });
 }
@@ -1678,15 +1729,22 @@ async function savePolicies() {
 async function saveSeasons() {
   if (!(await ensureAdminSession())) return;
   const seasons = parseCommaList(el.seasonsInput.value);
+  const previousSeasons = Array.isArray(state.storeSettings?.seasons) ? [...state.storeSettings.seasons] : [];
+  const removedSeasons = previousSeasons.filter((season) => !seasons.includes(season));
   try {
     await setDoc(doc(db, 'settings', 'store'), { seasons, updatedAt: serverTimestamp() }, { merge: true });
-    for (const season of seasons) {
-      await setDoc(doc(db, 'categories', `season-${season}`), { type: 'season', season, label: season, updatedAt: serverTimestamp() }, { merge: true });
+    for (const season of seasons) await setDoc(doc(db, 'categories', `season-${season}`), { type: 'season', season, label: season, updatedAt: serverTimestamp() }, { merge: true });
+    for (const season of removedSeasons) {
+      const seasonDoc = state.categories.find((item) => item.type === 'season' && String(item.season || item.label) === String(season));
+      await deleteDocumentVerified('categories', seasonDoc?.id || `season-${season}`);
     }
+    state.storeSettings.seasons = seasons;
+    state.categories = state.categories.filter((item) => item.type !== 'season' || seasons.includes(String(item.season || item.label)));
+    renderAll();
     showToast('تم حفظ المواسم');
   } catch (error) {
     console.error(error);
-    showToast('تعذر حفظ المواسم');
+    showToast(getDeleteErrorMessage(error, 'المواسم'));
   }
 }
 
@@ -1700,7 +1758,7 @@ async function saveCodeCategoryLabel(code, label) {
     if (!cleanLabel) {
       delete categoryLabels[cleanCode];
       await Promise.all([
-        deleteDoc(doc(db, 'categories', `code-${cleanCode}`)).catch(() => null),
+        deleteDocumentVerified('categories', `code-${cleanCode}`),
         setDoc(doc(db, 'settings', 'store'), { codeCategoryLabels: categoryLabels, updatedAt: serverTimestamp() }, { merge: true }),
       ]);
       state.categories = state.categories.filter((item) => !(item.type === 'code' && String(item.code || item.label) === cleanCode));
@@ -1913,16 +1971,25 @@ async function togglePinned(product) {
   }
 }
 
-async function deleteProduct(productId) {
+async function deleteProduct(productId, button = null) {
   if (!(await ensureAdminSession())) return;
-  if (!confirm('حذف هذا المنتج؟')) return;
+  const product = state.products.find((item) => String(item.id) === String(productId));
+  const label = product?.model ? `موديل ${product.model}` : (product?.name || 'هذا المنتج');
+  if (!confirm(`سيتم حذف ${label} نهائيًا من المتجر. هل تريد المتابعة؟`)) return;
+  setButtonBusy(button, true, 'جارٍ الحذف');
   try {
-    await deleteDoc(doc(db, 'products', productId));
-    showToast('تم حذف المنتج');
+    await deleteDocumentVerified('products', productId);
+    state.products = state.products.filter((item) => String(item.id) !== String(productId));
+    state.cart = state.cart.filter((item) => String(item.id) !== String(productId));
+    renderCart();
+    renderAdminProducts();
+    applyFilters();
+    renderStorefront();
+    showToast('تم حذف المنتج نهائيًا');
   } catch (error) {
-    console.error(error);
-    showToast('تعذر حذف المنتج');
-  }
+    console.error('Delete product failed:', error);
+    showToast(getDeleteErrorMessage(error, 'المنتج'));
+  } finally { setButtonBusy(button, false); }
 }
 
 function togglePinnedAdminFilter() {
@@ -2024,18 +2091,22 @@ async function updateOrderStatus(orderId, status) {
   }
 }
 
-async function deleteOrder(orderId) {
+async function deleteOrder(orderId, button = null) {
   if (!(await ensureAdminSession())) return;
-  if (!confirm('حذف هذا الطلب؟')) return;
+  if (!confirm('سيتم حذف هذا الطلب نهائيًا. هل تريد المتابعة؟')) return;
+  const order = state.orders.find((item) => String(item.id) === String(orderId));
+  setButtonBusy(button, true, 'جارٍ الحذف');
   try {
-    const order = state.orders.find((entry) => entry.id === orderId);
-    await deleteDoc(doc(db, 'orders', orderId));
-    if (order) await removePublicTracking(order).catch(console.error);
-    showToast('تم حذف الطلب');
+    await deleteDocumentVerified('orders', orderId);
+    if (order) await removePublicTracking(order).catch(() => null);
+    state.orders = state.orders.filter((item) => String(item.id) !== String(orderId));
+    renderAdminOrders();
+    renderAdminForms();
+    showToast('تم حذف الطلب نهائيًا');
   } catch (error) {
-    console.error(error);
-    showToast('تعذر حذف الطلب');
-  }
+    console.error('Delete order failed:', error);
+    showToast(getDeleteErrorMessage(error, 'الطلب'));
+  } finally { setButtonBusy(button, false); }
 }
 
 async function searchTrackedOrders() {
@@ -2325,47 +2396,103 @@ async function importProductsExcel(event) {
   }
 }
 
+async function deleteDocumentVerified(collectionName, documentId) {
+  const reference = doc(db, collectionName, documentId);
+  await deleteDoc(reference);
+  const check = await getDoc(reference);
+  if (check.exists()) {
+    const error = new Error(`Delete verification failed for ${collectionName}/${documentId}`);
+    error.code = 'jood/delete-not-confirmed';
+    throw error;
+  }
+}
+
+async function deleteCollectionInChunks(collectionName) {
+  let totalDeleted = 0;
+  let passes = 0;
+  while (passes < 50) {
+    const snapshot = await getDocs(collection(db, collectionName));
+    if (snapshot.empty) return totalDeleted;
+    const docs = snapshot.docs;
+    for (let start = 0; start < docs.length; start += 400) {
+      const batch = writeBatch(db);
+      const chunk = docs.slice(start, start + 400);
+      chunk.forEach((entry) => batch.delete(entry.ref));
+      await batch.commit();
+      totalDeleted += chunk.length;
+    }
+    passes += 1;
+    if ((await getDocs(collection(db, collectionName))).empty) return totalDeleted;
+  }
+  const error = new Error(`Bulk delete verification failed for ${collectionName}`);
+  error.code = 'jood/delete-not-confirmed';
+  throw error;
+}
+
+function setButtonBusy(button, busy, busyText = 'جارٍ التنفيذ') {
+  if (!button) return;
+  if (busy) {
+    if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
+    button.disabled = true;
+    button.classList.add('is-busy');
+    button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${escapeHTML(busyText)}</span>`;
+  } else {
+    button.disabled = false;
+    button.classList.remove('is-busy');
+    if (button.dataset.originalHtml) { button.innerHTML = button.dataset.originalHtml; delete button.dataset.originalHtml; }
+  }
+}
+
+function getDeleteErrorMessage(error, target = 'البيانات') {
+  const code = String(error?.code || '').toLowerCase();
+  const message = String(error?.message || '').toLowerCase();
+  if (code.includes('permission-denied') || message.includes('permission')) return `تعذر حذف ${target}: صلاحيات Firebase تمنع العملية. طبّق ملف firestore.rules ثم سجّل الدخول من جديد.`;
+  if (code.includes('unauthenticated')) return `تعذر حذف ${target}: انتهت جلسة الإدارة. سجّل الدخول من جديد.`;
+  if (code.includes('unavailable') || message.includes('network')) return `تعذر حذف ${target}: تحقق من الإنترنت ثم أعد المحاولة.`;
+  if (code.includes('delete-not-confirmed')) return `لم يتم تأكيد حذف ${target} من قاعدة البيانات. أعد المحاولة.`;
+  return `تعذر حذف ${target}. افتح لوحة الإدارة وأعد المحاولة.`;
+}
+
 async function deleteCollectionDocs(collectionName, confirmText) {
   if (!(await ensureAdminSession())) return;
-  const answer = prompt(`للتأكيد ${confirmText}`);
+  const answer = prompt(`للتأكيد اكتب بالضبط: ${confirmText}`);
   if (answer !== confirmText) return;
+  const button = collectionName === 'products' ? el.deleteProductsBtn : el.deleteOrdersBtn;
+  setButtonBusy(button, true, 'جارٍ الحذف');
   try {
-    const snapshot = await getDocs(collection(db, collectionName));
-    const batch = writeBatch(db);
-    snapshot.docs.forEach((entry) => batch.delete(entry.ref));
-    if (!snapshot.empty) await batch.commit();
-    showToast('تم الحذف');
+    const deleted = await deleteCollectionInChunks(collectionName);
+    if (collectionName === 'products') { state.products = []; state.cart = []; renderCart(); renderAdminProducts(); applyFilters(); renderStorefront(); }
+    else { state.orders = []; renderAdminOrders(); renderAdminForms(); }
+    showToast(deleted ? `تم حذف ${deleted} سجل بنجاح` : 'لا توجد بيانات للحذف');
   } catch (error) {
-    console.error(error);
-    showToast('تعذر الحذف');
-  }
+    console.error(`Bulk delete failed for ${collectionName}:`, error);
+    showToast(getDeleteErrorMessage(error, collectionName === 'products' ? 'المنتجات' : 'الطلبات'));
+  } finally { setButtonBusy(button, false); }
 }
 
 async function deleteAllData() {
   if (!(await ensureAdminSession())) return;
-  const answer = prompt('للتأكيد النهائي اكتب حذف كل البيانات');
-  if (answer !== 'حذف كل البيانات') return;
+  const phrase = 'حذف كل البيانات';
+  const answer = prompt(`للتأكيد النهائي اكتب بالضبط: ${phrase}`);
+  if (answer !== phrase) return;
+  setButtonBusy(el.deleteAllDataBtn, true, 'جارٍ الحذف');
   try {
-    for (const name of ['products', 'orders', 'categories']) {
-      const snapshot = await getDocs(collection(db, name));
-      const batch = writeBatch(db);
-      snapshot.docs.forEach((entry) => batch.delete(entry.ref));
-      if (!snapshot.empty) await batch.commit();
-    }
+    let deleted = 0;
+    for (const name of ['products', 'orders', 'categories']) deleted += await deleteCollectionInChunks(name);
     await Promise.all([
-      setDoc(doc(db, 'company', 'main'), DEFAULT_COMPANY),
-      setDoc(doc(db, 'settings', 'storefront'), DEFAULT_STOREFRONT),
-      setDoc(doc(db, 'settings', 'store'), DEFAULT_STORE_SETTINGS),
-      setDoc(doc(db, 'payments', 'default'), { policyText: DEFAULT_PAYMENT_POLICY, methods: DEFAULT_PAYMENT_METHODS }),
-      setDoc(doc(db, 'shipping', 'default'), { policyText: DEFAULT_SHIPPING_POLICY }),
+      setDoc(doc(db, 'company', 'main'), { ...DEFAULT_COMPANY, updatedAt: serverTimestamp() }),
+      setDoc(doc(db, 'settings', 'storefront'), { ...DEFAULT_STOREFRONT, updatedAt: serverTimestamp() }),
+      setDoc(doc(db, 'settings', 'store'), { ...DEFAULT_STORE_SETTINGS, updatedAt: serverTimestamp() }),
+      setDoc(doc(db, 'payments', 'default'), { policyText: DEFAULT_PAYMENT_POLICY, methods: DEFAULT_PAYMENT_METHODS, updatedAt: serverTimestamp() }),
+      setDoc(doc(db, 'shipping', 'default'), { policyText: DEFAULT_SHIPPING_POLICY, updatedAt: serverTimestamp() }),
     ]);
-    state.cart = [];
-    renderCart();
-    showToast('تمت إعادة ضبط البيانات');
+    state.products = []; state.orders = []; state.categories = []; state.cart = [];
+    renderCart(); renderAdminProducts(); renderAdminOrders(); renderAdminForms(); applyFilters(); renderStorefront();
+    showToast(`تم حذف البيانات وإعادة الإعدادات الافتراضية${deleted ? ` (${deleted} سجل)` : ''}`);
   } catch (error) {
-    console.error(error);
-    showToast('تعذر حذف البيانات');
-  }
+    console.error('Delete all data failed:', error);
+    showToast(getDeleteErrorMessage(error, 'كل البيانات'));
+  } finally { setButtonBusy(el.deleteAllDataBtn, false); }
 }
 
 function openDrawer(which) {
