@@ -16,7 +16,7 @@ const ADMIN_EMAILS = ['admin@sestem.local', 'admin@system.local'];
 const CLOUDINARY_CLOUD_NAME = 'dthtzvypx';
 const CART_STORAGE_KEY = 'joodkids_cart_wholesale_piece_v3_fast';
 const PRODUCT_PAGE_SIZE = 24;
-const APP_SW_VERSION = 'joodkids-premium-v31';
+const APP_SW_VERSION = 'joodkids-premium-v32';
 const APP_ROOT_URL = new URL('./', window.location.href);
 const SITE_URL = APP_ROOT_URL.href;
 const OPEN_CART_FLAG_KEY = 'joodkids_open_cart_after_nav';
@@ -137,8 +137,12 @@ const el = {
   navCatalogBtn: id('navCatalogBtn'),
   navOffersBtn: id('navOffersBtn'),
   navContactBtn: id('navContactBtn'),
-  adminHeaderBtn: id('adminHeaderBtn'),
-  menuAdminBtn: id('menuAdminBtn'),
+  menuHomeBtn: id('menuHomeBtn'),
+  menuCatalogBtn: id('menuCatalogBtn'),
+  menuOffersCount: id('menuOffersCount'),
+  offersSection: id('offersSection'),
+  offersRail: id('offersRail'),
+  viewAllOffersBtn: id('viewAllOffersBtn'),
   heroShopBtn: id('heroShopBtn'),
   heroWhatsappBtn: id('heroWhatsappBtn'),
   heroShowcase: id('heroShowcase'),
@@ -342,6 +346,7 @@ function boot() {
   onAuthStateChanged(auth, handleAuthChange);
   setupInstallPrompt();
   registerServiceWorker();
+  openPrivateAdminRoute();
 }
 
 function bindUI() {
@@ -352,11 +357,9 @@ function bindUI() {
     closeDrawers();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  el.adminHeaderBtn?.addEventListener('click', () => openDrawer('admin'));
-  el.menuAdminBtn?.addEventListener('click', () => openDrawer('admin'));
   el.navHomeBtn?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   el.navCatalogBtn?.addEventListener('click', () => el.catalogFlowStage?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  el.navOffersBtn?.addEventListener('click', () => activateOffersView());
+  el.navOffersBtn?.addEventListener('click', openOffersExperience);
   el.navContactBtn?.addEventListener('click', () => openModal('contactModal'));
   el.heroShopBtn?.addEventListener('click', () => el.catalogFlowStage?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   el.heroWhatsappBtn?.addEventListener('click', openWhatsAppDirect);
@@ -373,13 +376,16 @@ function bindUI() {
   el.overlay.addEventListener('click', closeDrawers);
   window.addEventListener('hashchange', handleInitialCartRoute);
   el.contactBtn.addEventListener('click', () => openModal('contactModal'));
+  el.menuHomeBtn?.addEventListener('click', () => { closeDrawers(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  el.menuCatalogBtn?.addEventListener('click', () => { closeDrawers(); el.catalogFlowStage?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  el.viewAllOffersBtn?.addEventListener('click', () => activateOffersView({ closeAfter: true }));
   el.menuTrackOrderBtn?.addEventListener('click', () => { closeDrawers(); openModal('trackOrderModal'); queueMicrotask(() => el.trackOrderInput?.focus()); });
   el.menuContactBtn.addEventListener('click', () => { closeDrawers(); openModal('contactModal'); });
   el.menuNoticeBtn.addEventListener('click', () => openPolicy('التنويه', state.storeSettings.shippingPolicy || DEFAULT_SHIPPING_POLICY));
   el.menuPaymentBtn.addEventListener('click', () => openPolicy('سياسة الدفع', state.payments.policyText || DEFAULT_PAYMENT_POLICY));
   el.menuReturnBtn.addEventListener('click', () => openPolicy('سياسة الاستبدال والاسترجاع', state.storeSettings.returnPolicy || DEFAULT_RETURN_POLICY));
   el.menuTermsBtn.addEventListener('click', () => openPolicy('الشروط', state.storeSettings.termsPolicy || DEFAULT_TERMS_POLICY));
-  el.menuOffersBtn.addEventListener('click', () => activateOffersView({ toggle: true, closeAfter: true }));
+  el.menuOffersBtn.addEventListener('click', openOffersExperience);
   el.installBtn.addEventListener('click', installPwa);
   el.menuInstallBtn.addEventListener('click', installPwa);
   el.searchInput.addEventListener('input', debouncedSearch);
@@ -627,6 +633,7 @@ function renderStorefront() {
   el.menuInstallBtn.classList.toggle('hidden', !showInstall);
   renderPaymentIcons();
   renderHeroShowcase(visibleProducts);
+  renderOffersSection(visibleProducts);
   syncSiteMeta();
   syncDynamicStructuredData();
 }
@@ -652,6 +659,77 @@ function renderHeroShowcase(products = []) {
     const product = state.products.find((item) => String(item.id) === String(button.dataset.heroProduct));
     if (product) openQuickProduct(product);
   }));
+}
+
+function renderOffersSection(products = getVisibleProducts()) {
+  if (!el.offersSection || !el.offersRail) return;
+  const offers = [...products]
+    .filter(hasDiscount)
+    .sort((a, b) => {
+      const discountDelta = toNumber(b.discountPercent) - toNumber(a.discountPercent);
+      if (discountDelta) return discountDelta;
+      const pinDelta = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinDelta) return pinDelta;
+      return toMillis(b.createdAt || b.updatedAt) - toMillis(a.createdAt || a.updatedAt);
+    });
+
+  if (el.menuOffersCount) el.menuOffersCount.textContent = String(offers.length);
+  el.offersSection.classList.toggle('hidden', offers.length === 0);
+  el.offersRail.innerHTML = '';
+  if (!offers.length) return;
+
+  const fragment = document.createDocumentFragment();
+  offers.slice(0, 8).forEach((product) => {
+    const image = getProductThumbUrl(normalizeImageUrls(product.imageUrls)[0] || placeholderImage(product.name || product.model || 'Jood Kids'));
+    const discount = Math.round(toNumber(product.discountPercent));
+    const oldPiece = getPiecePrice(product);
+    const newPiece = getDiscountedPiecePrice(product);
+    const item = document.createElement('article');
+    item.className = 'offer-card';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-label', `فتح عرض ${product.name || product.model || ''}`);
+    item.innerHTML = `
+      <div class="offer-card-media">
+        <img src="${escapeAttr(image)}" alt="${escapeAttr(buildProductAlt(product))}" loading="lazy" decoding="async" />
+        <span class="offer-discount">-${discount}%</span>
+      </div>
+      <div class="offer-card-body">
+        <div class="offer-model">موديل ${escapeHTML(product.model || '-')}</div>
+        <h3>${escapeHTML(product.name || `موديل ${product.model || ''}`)}</h3>
+        <div class="offer-price-line">
+          <strong>${formatCurrency(newPiece)}</strong>
+          <del>${formatCurrency(oldPiece)}</del>
+        </div>
+      </div>`;
+    const open = () => openQuickProduct(product);
+    item.addEventListener('click', open);
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
+    });
+    fragment.appendChild(item);
+  });
+  el.offersRail.appendChild(fragment);
+}
+
+function openOffersExperience() {
+  closeDrawers();
+  const offersCount = getVisibleProducts().filter(hasDiscount).length;
+  if (!offersCount) {
+    showToast('لا توجد عروض مفعلة حالياً');
+    return;
+  }
+  if (el.offersSection && !el.offersSection.classList.contains('hidden')) {
+    el.offersSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  activateOffersView();
+}
+
+function openPrivateAdminRoute() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('manage') !== '1') return;
+  requestAnimationFrame(() => openDrawer('admin'));
 }
 
 function renderPaymentIcons() {
@@ -1161,7 +1239,18 @@ function renderProducts() {
       </div>`;
     card.querySelector('.product-title').textContent = product.name || 'بدون اسم';
     card.querySelector('.product-model-line').textContent = getProductSubCategory(product) ? `موديل ${product.model || '-'} • ${getProductSubCategory(product)}` : `موديل ${product.model || '-'}`;
-    card.querySelector('.piece-price-value').textContent = formatCurrency(getPiecePrice(product));
+    const piecePriceRow = card.querySelector('.piece-price-row');
+    const piecePriceValue = card.querySelector('.piece-price-value');
+    if (hasDiscount(product)) {
+      piecePriceRow.classList.add('has-offer');
+      piecePriceValue.textContent = formatCurrency(getDiscountedPiecePrice(product));
+      const oldPrice = document.createElement('del');
+      oldPrice.className = 'piece-price-old';
+      oldPrice.textContent = formatCurrency(getPiecePrice(product));
+      piecePriceRow.appendChild(oldPrice);
+    } else {
+      piecePriceValue.textContent = formatCurrency(getPiecePrice(product));
+    }
     const open = () => openQuickProduct(product);
     card.addEventListener('click', open);
     card.addEventListener('keydown', (event) => {
@@ -3286,6 +3375,11 @@ function getDisplayPrice(product) {
   const price = getSeriesBasePrice(product);
   const discount = clamp(toNumber(product.discountPercent || 0), 0, 99);
   return round2(price - (price * discount / 100));
+}
+
+function getDiscountedPiecePrice(product) {
+  const qty = getSeriesQtyNumber(product);
+  return qty > 0 ? round2(getDisplayPrice(product) / qty) : round2(getDisplayPrice(product));
 }
 
 function getCodeCategoryKeys() {

@@ -125,7 +125,6 @@
       </nav>
 
       <div class="header-tools">
-        <button id="adminHeaderBtn" type="button" class="icon-circle admin-header-btn" aria-label="لوحة الإدارة"><i class="fa-solid fa-lock"></i></button>
         <button id="installBtn" class="soft-pill hidden"><i class="fa-solid fa-download"></i><span>تثبيت</span></button>
         <button id="cartToggle" class="cart-pill" aria-label="فتح السلة">
           <i class="fa-solid fa-bag-shopping"></i>
@@ -144,6 +143,15 @@
       <button id="closeMenu" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
+    <div class="menu-section menu-primary-section">
+      <div class="menu-primary-grid">
+        <button id="menuHomeBtn" class="menu-main-link"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+        <button id="menuCatalogBtn" class="menu-main-link"><i class="fa-solid fa-shirt"></i><span>الكتالوج</span></button>
+        <button id="menuOffersBtn" class="menu-main-link menu-offers-main"><i class="fa-solid fa-tags"></i><span>العروض</span><b id="menuOffersCount" class="menu-count-badge">0</b></button>
+        <button id="menuContactBtn" class="menu-main-link"><i class="fa-solid fa-headset"></i><span>تواصل معنا</span></button>
+      </div>
+    </div>
+
     <div class="menu-section">
       <div class="menu-section-head">التصنيفات</div>
       <div id="menuCategoryList" class="chip-grid"></div>
@@ -155,15 +163,12 @@
     </div>
 
     <div class="menu-section menu-links">
-      <button id="menuOffersBtn" class="menu-link-btn"><i class="fa-solid fa-badge-percent"></i><span>المنتجات التي عليها عروض</span></button>
       <button id="menuTrackOrderBtn" class="menu-link-btn"><i class="fa-solid fa-truck-fast"></i><span>متابعة الطلبية</span></button>
-      <button id="menuContactBtn" class="menu-link-btn"><i class="fa-solid fa-headset"></i><span>تواصل معنا</span></button>
       <button id="menuNoticeBtn" class="menu-link-btn"><i class="fa-solid fa-bell"></i><span>التنويه</span></button>
       <button id="menuPaymentBtn" class="menu-link-btn"><i class="fa-solid fa-wallet"></i><span>سياسة الدفع</span></button>
       <button id="menuReturnBtn" class="menu-link-btn"><i class="fa-solid fa-arrow-rotate-left"></i><span>سياسة الاستبدال والاسترجاع</span></button>
       <button id="menuTermsBtn" class="menu-link-btn"><i class="fa-solid fa-file-contract"></i><span>الشروط</span></button>
       <button id="menuInstallBtn" class="menu-link-btn hidden"><i class="fa-solid fa-mobile-screen-button"></i><span>تثبيت التطبيق</span></button>
-      <button id="menuAdminBtn" class="menu-link-btn menu-admin-link"><i class="fa-solid fa-shield-halved"></i><span>لوحة الإدارة</span></button>
     </div>
   </aside>
 
@@ -194,6 +199,17 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="offersSection" class="shell home-offers-section hidden" aria-labelledby="offersSectionTitle">
+      <div class="offers-section-head">
+        <div>
+          <span class="offers-kicker"><i class="fa-solid fa-bolt"></i> عروض مميزة</span>
+          <h2 id="offersSectionTitle">العروض الحالية</h2>
+        </div>
+        <button id="viewAllOffersBtn" type="button" class="offers-view-all"><span>عرض كل العروض</span><i class="fa-solid fa-arrow-left"></i></button>
+      </div>
+      <div id="offersRail" class="offers-rail" aria-live="polite"></div>
     </section>
 
     <div class="hidden" aria-hidden="true">
